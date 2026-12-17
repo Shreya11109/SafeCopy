@@ -18,30 +18,82 @@ from dashboard.receipts import show_receipts
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
-status_icons = {
-    "ACTIVE": "🟢",
-    "EXPIRED": "🟡",
-    "REVOKED": "🔴",
-    "LIMIT_REACHED": "🟠"
-}
+PAGES = [
+    "Overview",
+    "Shared Documents",
+    "Security Center",
+    "Receipts"
+]
 
-alert_messages = {
+ALERT_MESSAGES = {
     "RAPID_VIEWS":
-        "Multiple views detected within 60 seconds.",
+        "3 or more views within 60 seconds",
 
     "ACCESS_EXPIRED":
-        "Someone attempted to access an expired link.",
+        "Expired link access attempted",
 
     "ACCESS_REVOKED":
-        "Someone attempted to access a revoked link.",
+        "Revoked link access attempted",
 
     "LIMIT_REACHED":
-        "Access attempted after reaching the view limit."
+        "View limit exceeded"
 }
 
 
 # ==========================================
-# 2. Initialize Session Data
+# 2. Custom CSS
+# ==========================================
+
+def apply_styles():
+
+    st.markdown("""
+    <style>
+
+    .st-key-safecopy_nav {
+        background: #151F38;
+        padding: 18px;
+        border-radius: 16px;
+        border: 1px solid #314064;
+    }
+
+    .st-key-safecopy_metrics [data-testid="stMetric"] {
+        background: linear-gradient(
+            120deg,
+            #172441,
+            #111B31
+        );
+
+        border: 1px solid #324265;
+        border-radius: 14px;
+        padding: 18px;
+        transition: all 0.25s ease;
+    }
+
+    .st-key-safecopy_metrics [data-testid="stMetric"]:hover {
+        transform: translateY(-3px);
+        border-color: #6366F1;
+        box-shadow: 0 6px 20px rgba(99,102,241,0.15);
+    }
+
+    .st-key-safecopy_metrics [data-testid="stMetricValue"] {
+        color: #F1F5F9;
+        font-weight: 700;
+    }
+
+    .st-key-safecopy_metrics [data-testid="stMetricLabel"] {
+        color: #94A3B8;
+    }
+
+    .st-key-safecopy_nav [role="radiogroup"] {
+        gap: 14px;
+    }
+
+    </style>
+    """, unsafe_allow_html=True)
+
+
+# ==========================================
+# 3. Mock Session Data
 # ==========================================
 
 def get_demo_data(owner_id):
@@ -72,7 +124,7 @@ def get_demo_data(owner_id):
 
 
 # ==========================================
-# 3. Revoke Access
+# 4. Revoke Access
 # ==========================================
 
 def revoke_share(owner_id, copy_id):
@@ -82,23 +134,22 @@ def revoke_share(owner_id, copy_id):
     for share in user_shares:
 
         if (
-            share["copy_id"] == copy_id
-            and share["owner_id"] == owner_id
+            share["owner_id"] == owner_id
+            and share["copy_id"] == copy_id
         ):
 
-            if share["revoked"]:
-                return True
+            if not share["revoked"]:
 
-            share["revoked"] = True
+                share["revoked"] = True
 
-            user_logs.append({
-                "event_id": str(uuid4()),
-                "copy_id": copy_id,
-                "timestamp": datetime.now(
-                    timezone.utc
-                ).isoformat(),
-                "event_type": "SHARE_REVOKED"
-            })
+                user_logs.append({
+                    "event_id": str(uuid4()),
+                    "copy_id": copy_id,
+                    "timestamp": datetime.now(
+                        timezone.utc
+                    ).isoformat(),
+                    "event_type": "SHARE_REVOKED"
+                })
 
             return True
 
@@ -106,103 +157,132 @@ def revoke_share(owner_id, copy_id):
 
 
 # ==========================================
-# 4. Main Dashboard
+# 5. Sidebar Navigation
 # ==========================================
 
-def show_dashboard(owner_id):
+def show_sidebar(owner_id, analytics, alerts):
 
-    st.title("🛡️ SafeCopy")
+    with st.sidebar:
 
-    st.subheader("Document Security Dashboard")
+        with st.container(key="safecopy_nav"):
 
-    st.caption(
-        "Monitor your shared documents and manage access."
-    )
+            st.subheader("🛡️ SafeCopy")
 
-    st.caption("Demo Mode • Simulated document records")
+            st.caption("OWNER WORKSPACE")
 
-    st.divider()
+            st.divider()
 
-    now_utc = datetime.now(timezone.utc)
+            page = st.radio(
+                "Dashboard navigation",
+                PAGES,
+                key="safecopy_page",
+                label_visibility="collapsed"
+            )
 
-    user_shares, user_logs = get_demo_data(owner_id)
+            st.divider()
 
-    pending_key = f"pending_revoke_{owner_id}"
+            st.caption("SECURITY SUMMARY")
 
-    success_key = f"success_message_{owner_id}"
+            st.write(
+                f"Active links · {analytics['active_links']}"
+            )
 
-    if success_key in st.session_state:
+            st.write(
+                f"Security alerts · {len(alerts)}"
+            )
 
-        st.success(
-            st.session_state.pop(success_key)
+        st.divider()
+
+        st.button(
+            "Refresh Dashboard",
+            key="sc_refresh",
+            width="stretch"
         )
 
-    # ==========================================
-    # 5. Calculate Analytics and Alerts
-    # ==========================================
+        if st.button(
+            "Reset Demo Data",
+            key="sc_reset",
+            width="stretch"
+        ):
 
-    analytics = calculate_analytics(
-        user_shares,
-        now_utc
+            st.session_state.pop(
+                f"demo_data_{owner_id}",
+                None
+            )
+
+            st.session_state.pop(
+                f"notice_{owner_id}",
+                None
+            )
+
+            st.rerun()
+
+        st.divider()
+
+        st.caption("SafeCopy • Demo Mode")
+
+    return page
+
+
+# ==========================================
+# 6. Overview Page
+# ==========================================
+
+def show_overview(analytics, user_shares, user_logs, alerts):
+
+    st.caption(
+        "Monitor your document activity and security."
     )
 
-    alerts = detect_suspicious_activity(user_logs)
+    with st.container(key="safecopy_metrics"):
 
-    # ==========================================
-    # 6. Metric Cards
-    # ==========================================
+        col1, col2, col3, col4 = st.columns(4)
+
+        with col1:
+            st.metric(
+                "Shared Copies",
+                analytics["total_shared"]
+            )
+
+        with col2:
+            st.metric(
+                "Active Links",
+                analytics["active_links"]
+            )
+
+        with col3:
+            st.metric(
+                "Total Views",
+                analytics["total_views"]
+            )
+
+        with col4:
+            st.metric(
+                "Security Alerts",
+                len(alerts)
+            )
+
+    st.write("")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
-        st.metric(
-            "Total Shared",
-            analytics["total_shared"],
-            border=True
+        st.caption(
+            f"🟡 Expired · {analytics['expired_links']}"
         )
 
     with col2:
-        st.metric(
-            "Active Links",
-            analytics["active_links"],
-            border=True
+        st.caption(
+            f"🔴 Revoked · {analytics['revoked_links']}"
         )
 
     with col3:
-        st.metric(
-            "Total Views",
-            analytics["total_views"],
-            border=True
-        )
-
-    col4, col5, col6 = st.columns(3)
-
-    with col4:
-        st.metric(
-            "Expired Links",
-            analytics["expired_links"],
-            border=True
-        )
-
-    with col5:
-        st.metric(
-            "Revoked Links",
-            analytics["revoked_links"],
-            border=True
-        )
-
-    with col6:
-        st.metric(
-            "View Limit Reached",
-            analytics["limit_reached_links"],
-            border=True
+        st.caption(
+            f"🟠 Limit Reached · "
+            f"{analytics['limit_reached_links']}"
         )
 
     st.divider()
-
-    # ==========================================
-    # 7. Interactive Charts
-    # ==========================================
 
     show_charts(
         analytics,
@@ -210,60 +290,258 @@ def show_dashboard(owner_id):
         user_logs
     )
 
-    st.divider()
 
-    # ==========================================
-    # 8. Sharing History
-    # ==========================================
+# ==========================================
+# 7. Shared Documents Page
+# ==========================================
 
-    st.subheader("📋 Sharing History")
+def show_documents(owner_id, user_shares, now_utc):
 
-    selected_status = st.selectbox(
-        "Filter by status",
-        [
-            "ALL",
-            "ACTIVE",
-            "EXPIRED",
-            "REVOKED",
-            "LIMIT_REACHED"
-        ]
+    st.caption(
+        "Search your shared copies and manage access."
     )
 
-    history = []
+    col1, col2 = st.columns([2, 1])
 
-    active_shares = {}
+    with col1:
+
+        search_query = st.text_input(
+            "Search documents",
+            placeholder="Search recipient, purpose or copy ID"
+        ).strip().lower()
+
+    with col2:
+
+        selected_status = st.selectbox(
+            "Filter by status",
+            [
+                "ALL",
+                "ACTIVE",
+                "EXPIRED",
+                "REVOKED",
+                "LIMIT_REACHED"
+            ]
+        )
+
+    st.divider()
+
+    found = 0
 
     for share in user_shares:
+
+        copy_id = share["copy_id"]
 
         status = get_share_status(
             share,
             now_utc
         )
 
-        if (
-            selected_status != "ALL"
-            and status != selected_status
-        ):
+        searchable_text = (
+            f"{share['recipient_name']} "
+            f"{share['purpose']} "
+            f"{copy_id}"
+        ).lower()
+
+        if search_query not in searchable_text:
             continue
 
-        history.append({
-            "Copy ID": share["copy_id"],
-            "Recipient": share["recipient_name"],
-            "Purpose": share["purpose"],
-            "Views": (
-                f"{share['view_count']}/"
-                f"{share['max_views']}"
+        if selected_status not in ("ALL", status):
+            continue
+
+        found += 1
+
+        with st.container(border=True):
+
+            col1, col2, col3 = st.columns([3, 1, 1])
+
+            with col1:
+
+                st.text(share["recipient_name"])
+
+                st.caption(
+                    f"{share['purpose']} · {copy_id}"
+                )
+
+                st.caption(
+                    f"{share['view_count']} of "
+                    f"{share['max_views']} views"
+                )
+
+            with col2:
+
+                status_colors = {
+                    "ACTIVE": "green",
+                    "EXPIRED": "orange",
+                    "REVOKED": "red",
+                    "LIMIT_REACHED": "orange"
+                }
+
+                color = status_colors[status]
+
+                display_status = status.replace("_", " ")
+
+                st.markdown(
+                    f":{color}-badge[{display_status}]"
+                )
+
+            with col3:
+
+                if status == "ACTIVE":
+
+                    with st.popover("Revoke"):
+
+                        st.text(
+                            f"Revoke access for "
+                            f"{share['recipient_name']}?"
+                        )
+
+                        st.caption(
+                            "Click outside to cancel."
+                        )
+
+                        if st.button(
+                            "Confirm Revoke",
+                            key=f"confirm_{copy_id}",
+                            type="primary"
+                        ):
+
+                            success = revoke_share(
+                                owner_id,
+                                copy_id
+                            )
+
+                            if success:
+
+                                st.session_state[
+                                    f"notice_{owner_id}"
+                                ] = copy_id
+
+                                st.rerun()
+
+                            else:
+
+                                st.error(
+                                    "Unable to revoke access."
+                                )
+
+                else:
+
+                    st.caption("Access inactive")
+
+    if found == 0:
+
+        st.info(
+            "No matching documents found."
+        )
+
+
+# ==========================================
+# 8. Timestamp Formatting
+# ==========================================
+
+def get_local_time(event):
+
+    timestamp = datetime.fromisoformat(
+        event["timestamp"]
+    )
+
+    return timestamp.astimezone(IST).strftime(
+        "%d %b %Y, %I:%M:%S %p IST"
+    )
+
+
+# ==========================================
+# 9. Security Center
+# ==========================================
+
+def show_security(user_shares, user_logs, alerts):
+
+    st.caption(
+        "Review unusual activity and document access events."
+    )
+
+    recipient_names = {
+        share["copy_id"]: share["recipient_name"]
+        for share in user_shares
+    }
+
+    st.subheader(f"Security Alerts ({len(alerts)})")
+
+    if not alerts:
+
+        st.success("No suspicious activity detected.")
+
+    for alert in reversed(alerts):
+
+        alert_type = alert["alert_type"]
+
+        copy_id = alert["copy_id"]
+
+        message = ALERT_MESSAGES.get(
+            alert_type,
+            "Unusual activity detected"
+        )
+
+        recipient = recipient_names.get(
+            copy_id,
+            "Unknown recipient"
+        )
+
+        with st.container(border=True):
+
+            col1, col2 = st.columns([2, 1])
+
+            with col1:
+
+                if alert_type == "RAPID_VIEWS":
+
+                    st.markdown(
+                        f":red-badge[{message}]"
+                    )
+
+                else:
+
+                    st.markdown(
+                        f":orange-badge[{message}]"
+                    )
+
+                st.text(
+                    f"{recipient} · {copy_id}"
+                )
+
+            with col2:
+
+                st.caption(
+                    get_local_time(alert)
+                )
+
+    st.divider()
+
+    st.subheader("Access History")
+
+    if user_logs:
+
+        history = []
+
+        sorted_logs = sorted(
+            user_logs,
+            key=lambda event: datetime.fromisoformat(
+                event["timestamp"]
             ),
-            "Status": f"{status_icons[status]} {status}"
-        })
+            reverse=True
+        )
 
-        if status == "ACTIVE":
+        for event in sorted_logs:
 
-            active_shares[share["copy_id"]] = (
-                share["recipient_name"]
-            )
+            history.append({
+                "Copy ID": event["copy_id"],
 
-    if history:
+                "Activity": event["event_type"].replace(
+                    "_", " "
+                ).title(),
+
+                "Time": get_local_time(event)
+            })
 
         st.dataframe(
             history,
@@ -273,197 +551,78 @@ def show_dashboard(owner_id):
 
     else:
 
-        st.info("No matching documents found.")
+        st.info("No activity recorded.")
 
-    st.divider()
 
-    # ==========================================
-    # 9. Manage Access
-    # ==========================================
+# ==========================================
+# 10. Main Dashboard Controller
+# ==========================================
 
-    st.subheader("🔐 Manage Access")
+def show_dashboard(owner_id):
 
-    st.caption(
-        "Manage and revoke access to active documents."
+    apply_styles()
+
+    user_shares, user_logs = get_demo_data(owner_id)
+
+    now_utc = datetime.now(timezone.utc)
+
+    analytics = calculate_analytics(
+        user_shares,
+        now_utc
     )
 
-    if st.session_state.get(pending_key) not in active_shares:
+    alerts = detect_suspicious_activity(
+        user_logs
+    )
 
-        st.session_state.pop(pending_key, None)
+    page = show_sidebar(
+        owner_id,
+        analytics,
+        alerts
+    )
 
-    if not active_shares:
+    st.caption(
+        "SAFECOPY  /  OWNER DASHBOARD  /  DEMO MODE"
+    )
 
-        st.info("No active documents in this view.")
+    st.title(page)
 
-    for copy_id, recipient in active_shares.items():
+    notice = st.session_state.pop(
+        f"notice_{owner_id}",
+        None
+    )
 
-        with st.container(border=True):
+    if notice:
 
-            col1, col2 = st.columns([3, 1])
-
-            with col1:
-
-                st.text(recipient)
-                st.caption(f"Copy ID: {copy_id}")
-                st.success("Active")
-
-            with col2:
-
-                if st.button(
-                    "Revoke Access",
-                    key=f"revoke_{copy_id}",
-                    type="primary"
-                ):
-
-                    st.session_state[pending_key] = copy_id
-
-                    st.rerun()
-
-            if st.session_state.get(pending_key) == copy_id:
-
-                st.warning(
-                    "Are you sure you want to revoke "
-                    "access to this document?"
-                )
-
-                confirm_col, cancel_col = st.columns(2)
-
-                with confirm_col:
-
-                    if st.button(
-                        "Confirm Revoke",
-                        key=f"confirm_{copy_id}",
-                        type="primary"
-                    ):
-
-                        success = revoke_share(
-                            owner_id,
-                            copy_id
-                        )
-
-                        if success:
-
-                            st.session_state.pop(
-                                pending_key,
-                                None
-                            )
-
-                            st.session_state[success_key] = (
-                                f"{copy_id} revoked successfully "
-                                "in demo mode."
-                            )
-
-                            st.rerun()
-
-                        else:
-
-                            st.error(
-                                "Unable to revoke access."
-                            )
-
-                with cancel_col:
-
-                    if st.button(
-                        "Cancel",
-                        key=f"cancel_{copy_id}"
-                    ):
-
-                        st.session_state.pop(
-                            pending_key,
-                            None
-                        )
-
-                        st.rerun()
-
-    st.divider()
-
-    # ==========================================
-    # 10. Security Alerts
-    # ==========================================
-
-    st.subheader("🚨 Security Alerts")
-
-    if alerts:
-
-        st.caption(
-            f"{len(alerts)} security alerts detected"
+        st.success(
+            f"{notice} access revoked in demo mode."
         )
 
-        for alert in reversed(alerts):
+    if page == "Overview":
 
-            copy_id = alert["copy_id"]
+        show_overview(
+            analytics,
+            user_shares,
+            user_logs,
+            alerts
+        )
 
-            alert_type = alert["alert_type"]
+    elif page == "Shared Documents":
 
-            timestamp = datetime.fromisoformat(
-                alert["timestamp"]
-            )
+        show_documents(
+            owner_id,
+            user_shares,
+            now_utc
+        )
 
-            local_time = timestamp.astimezone(IST)
+    elif page == "Security Center":
 
-            formatted_time = local_time.strftime(
-                "%d %b %Y, %I:%M:%S %p"
-            )
+        show_security(
+            user_shares,
+            user_logs,
+            alerts
+        )
 
-            message = alert_messages.get(
-                alert_type,
-                "Unusual activity detected."
-            )
+    elif page == "Receipts":
 
-            if alert_type == "RAPID_VIEWS":
-
-                st.error(
-                    f"**{copy_id} — Rapid Activity**\n\n"
-                    f"{message}\n\n"
-                    f"🕒 {formatted_time} IST"
-                )
-
-            else:
-
-                st.warning(
-                    f"**{copy_id} — "
-                    f"{alert_type.replace('_', ' ')}**\n\n"
-                    f"{message}\n\n"
-                    f"🕒 {formatted_time} IST"
-                )
-
-    else:
-
-        st.success("No suspicious activity detected.")
-
-    st.divider()
-
-    # ==========================================
-    # 11. Sharing Receipts
-    # ==========================================
-
-    show_receipts(user_shares)
-
-    st.divider()
-
-    # ==========================================
-    # 12. Dashboard Controls
-    # ==========================================
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        if st.button("🔄 Refresh Dashboard"):
-
-            st.rerun()
-
-    with col2:
-
-        if st.button("Reset Demo Data"):
-
-            st.session_state.pop(
-                f"demo_data_{owner_id}",
-                None
-            )
-
-            st.session_state.pop(pending_key, None)
-
-            st.session_state.pop(success_key, None)
-
-            st.rerun()
+        show_receipts(user_shares)
