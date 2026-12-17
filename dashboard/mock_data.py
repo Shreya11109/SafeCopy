@@ -72,3 +72,41 @@ def get_share_status(share, now_utc):
         return "LIMIT_REACHED"
 
     return "ACTIVE"
+access_logs = [
+    {
+        "event_id": "EVT-001",
+        "copy_id": "COPY-004",
+        "timestamp": (now - timedelta(seconds=50)).isoformat(),
+        "event_type": "VIEW_SUCCESS"
+    },
+    {
+        "event_id": "EVT-002",
+        "copy_id": "COPY-004",
+        "timestamp": (now - timedelta(seconds=30)).isoformat(),
+        "event_type": "VIEW_SUCCESS"
+    },
+    {
+        "event_id": "EVT-003",
+        "copy_id": "COPY-004",
+        "timestamp": (now - timedelta(seconds=10)).isoformat(),
+        "event_type": "VIEW_SUCCESS"
+    },
+    {
+        "event_id": "EVT-004",
+        "copy_id": "COPY-002",
+        "timestamp": (now - timedelta(seconds=8)).isoformat(),
+        "event_type": "ACCESS_EXPIRED"
+    },
+    {
+        "event_id": "EVT-005",
+        "copy_id": "COPY-003",
+        "timestamp": (now - timedelta(seconds=5)).isoformat(),
+        "event_type": "ACCESS_REVOKED"
+    },
+    {
+        "event_id": "EVT-006",
+        "copy_id": "COPY-004",
+        "timestamp": (now - timedelta(seconds=2)).isoformat(),
+        "event_type": "LIMIT_REACHED"
+    }
+]
