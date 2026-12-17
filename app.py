@@ -9,29 +9,48 @@ from frontend.preview import review_fields, map_preview_rect
 from frontend.s3_storage import upload_to_s3, delete_from_s3
 from frontend.preview import approve_draft, is_approved, show_exposure, draft_fingerprint
 from common.constants import ALLOWED_PURPOSES
+from frontend.theme import apply_theme, brand_sidebar, page_heading
 
-st.set_page_config(page_title="SafeCopy",page_icon="ðŸ”’",layout="wide")
+st.set_page_config(page_title="SafeCopy | Private document workspace",page_icon="🔒",layout="wide")
+apply_theme()
 try: owner_id=require_owner()
 except (IntegrationUnavailable,PermissionError) as exc:
- st.title("ðŸ”’ SafeCopy owner workspace"); st.error(f"Owner authentication unavailable: {exc}"); st.stop()
-st.title("ðŸ”’ SafeCopy")
-st.caption("Private document preparation Â· owner-authenticated")
+ st.title("🔒 SafeCopy owner workspace"); st.error(f"Owner authentication unavailable: {exc}"); st.stop()
+if not owner_id:
+ st.stop()
+brand_sidebar()
+st.markdown("<div class='sc-brand'>🔒 SafeCopy</div><div class='sc-subtitle'>Private document workspace · owner authenticated</div>",unsafe_allow_html=True)
 state=st.session_state
 state.setdefault("docs",[]); state.setdefault("copies",[])
-page=st.sidebar.radio("Workspace",["Home / Workspace","Upload Document","Prepare Document","Review and Approve","My Shared Documents","Owner Dashboard"])
+pages=["Home / Workspace","Upload Document","Prepare Document","Review and Approve","My Shared Documents","Owner Dashboard"]
+icons={"Home / Workspace":"⌂","Upload Document":"↑","Prepare Document":"▤","Review and Approve":"✓","My Shared Documents":"▣","Owner Dashboard":"◫"}
+page=st.sidebar.radio("Navigation",pages,format_func=lambda item:f"{icons[item]}  {item}",label_visibility="collapsed")
 if page=="Home / Workspace":
- st.header("Your document workspace"); st.metric("Documents",len(state.docs)); st.metric("Recipient copies",len(state.copies)); st.info("Each recipient copy is independently prepared and approved.")
+ page_heading("OVERVIEW","Your document workspace","Prepare, review and issue recipient-specific protected copies.")
+ a,b=st.columns(2); a.metric("Documents",len(state.docs)); b.metric("Recipient copies",len(state.copies))
+ st.markdown("### Your workflow")
+ cols=st.columns(3)
+ for col,num,title,description in zip(cols,["01","02","03"],["Upload","Prepare","Review"],["Validate a fictional PNG or JPEG document.","Select sensitive fields and prepare a recipient copy.","Inspect the final image and approve it before sharing."]):
+  with col: st.markdown(f"<div class='sc-card'><div class='sc-eyebrow'>STEP {num}</div><h3>{title}</h3><div class='sc-subtitle'>{description}</div></div>",unsafe_allow_html=True)
+ st.info("Your original stays in this session. Only an approved flattened PNG can be stored for sharing.")
 elif page=="Upload Document":
- st.header("Upload document")
- f=st.file_uploader("Fictional PNG/JPEG Â· maximum 5 MiB",type=["png","jpg","jpeg"])
- purpose=st.selectbox("Purpose",ALLOWED_PURPOSES); selected=st.multiselect("Suggested fields",["aadhaar","pan","phone","dob","email","address"]); recipient=st.text_input("Recipient")
- if st.button("Validate upload",type="primary"):
+ page_heading("DOCUMENT INTAKE","Upload a document","Start with a fictional identity image. SafeCopy validates and normalizes it before preparation.")
+ st.markdown("<div class='sc-eyebrow'>SECURE FILE INTAKE</div>",unsafe_allow_html=True)
+ f=st.file_uploader("Drop your document here or browse files",type=["png","jpg","jpeg"],help="Supported formats: PNG, JPG and JPEG · Maximum size: 5 MiB")
+ st.caption("Supported: PNG or JPEG · Maximum file size: 5 MiB")
+ left,right=st.columns(2)
+ with left: purpose=st.selectbox("Document purpose",ALLOWED_PURPOSES)
+ with right: recipient=st.text_input("Recipient name",placeholder="e.g. Asha Realty")
+ selected=st.multiselect("Suggested fields to mask",["aadhaar","pan","phone","dob","email","address"],help="Select fields you want M2 to review for masking.")
+ st.caption("Field selection is a request; M2 must confirm which fields were actually masked.")
+ if st.button("Validate upload",type="primary",use_container_width=True):
   if not f: st.error("Choose an image.")
   else:
    try:
     original=f.getvalue(); normalized=validate_upload(original); doc={"document_id":new_document_id(),"original_bytes":original,"image_bytes":normalized,"purpose":purpose,"selected_fields":selected,"recipient":recipient,"detections":[],"manual":[],"copies":[]}; state.docs.append(doc); st.success(f"Validated {doc['document_id']} as normalized PNG.")
    except ValueError as e: st.error(str(e))
 elif page=="Prepare Document":
+ page_heading("PREPARATION","Prepare a recipient copy","Review suggestions, add missed regions and create an independently watermarked copy.")
  if not state.docs: st.info("Upload a document first.")
  else:
   doc=state.docs[st.selectbox("Document",range(len(state.docs)),format_func=lambda n:state.docs[n]["document_id"])]
@@ -84,6 +103,7 @@ elif page=="Prepare Document":
    st.info("M2 processing is unavailable. Add processing.ocr, processing.privacy_rules, processing.masking and processing.watermark. Sample detection is not a protection result.")
   except Exception as e: st.error(f"M2 processing failed: {e}")
 elif page=="Review and Approve":
+ page_heading("FINAL REVIEW","Review and approve","Approval is tied to this exact recipient copy and its sharing terms.")
  drafts=[(d,x) for d in state.docs for x in d.get("drafts",[]) if not x.get("issued")]
  if not drafts: st.info("Prepare an M2-processed copy first.")
  else:
@@ -116,10 +136,14 @@ elif page=="Review and Approve":
      elif status is None: st.error("Share write status unknown; object preserved.")
     st.error(f"Share creation failed: {exc}")
 elif page=="My Shared Documents":
+ page_heading("SHARED COPIES","My shared documents","Issued copies for your recipients. Private storage keys stay hidden.")
  for cp in state.copies:
-  st.write({k:v for k,v in cp.items() if k not in {"s3_key","url"}})
-  st.link_button("Copy/open private link",cp["url"])
- if not state.copies: st.info("No copies created in this session.")
+  with st.container(border=True):
+   st.markdown(f"**{cp['recipient_name']}** · {cp['purpose']}")
+   st.caption(f"Copy {cp['copy_id']} · Expires {cp['expires_at']} · Maximum {cp['max_views']} views")
+   st.link_button("Open private share",cp["url"])
+ if not state.copies: st.info("No copies yet. Prepare and approve a recipient copy to see it here.")
 elif page=="Owner Dashboard":
+ page_heading("OWNER INSIGHTS","Owner dashboard","Your owner-scoped activity and sharing overview.")
  try: show_dashboard(owner_id)
  except IntegrationUnavailable as e: st.warning(str(e))
