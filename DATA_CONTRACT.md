@@ -97,6 +97,8 @@ Names in the last column are return types or exact dictionary keys. A list with 
 | M2 · processing/masking.py | `mask_document(image_bytes, selected_fields)` | Flattened masked PNG bytes |
 | M2 · processing/watermark.py | `add_watermark(image_bytes, recipient_name, purpose, copy_id)` | Final PNG bytes |
 | M3 · backend/auth.py | `require_owner()` | Authenticated owner ID or raises `PermissionError` |
+| M3 · backend/auth.py | `show_login_page()` | Renders the login form, returns `None` |
+| M3 · backend/auth.py | `logout()` | Clears the whole session, returns `None` |
 | M3 · backend/sharing.py | `generate_copy_id()` | New copy ID string |
 | M3 · backend/sharing.py | `create_share(share_data)` | Full share URL string for the owner |
 | M3 · backend/access_control.py | `get_share_status(share, now_utc)` | Status string from section 5 |
@@ -104,10 +106,13 @@ Names in the last column are return types or exact dictionary keys. A list with 
 | M3 · backend/database.py | `get_all_shares(owner_id)` | List of share records, newest first |
 | M3 · backend/database.py | `get_access_logs(owner_id, copy_id)` | List of event records |
 | M3 · backend/sharing.py | `revoke_share(owner_id, copy_id)` | `True` if revoked or already revoked, `False` if missing or unauthorized |
+| M3 · backend/sharing.py | `revoke_all(owner_id)` | `{"revoked": [copy_ids], "failed": [copy_ids]}` for active shares |
 | M4 · dashboard/dashboard.py | `show_dashboard(owner_id)` | Renders Streamlit dashboard, returns `None` |
 | M4 · dashboard/analytics.py | `calculate_analytics(shares, now_utc)` | Counts below |
 | M4 · dashboard/alerts.py | `detect_suspicious_activity(access_logs)` | List of alerts below |
 | M4 · dashboard/receipts.py | `generate_receipt(share_data)` | UTF-8 text bytes, no token, URL or S3 key |
+
+`create_share` raises `ValueError` for bad input and `ShareNotSaved` when nothing was saved, so the PNG may be deleted. It raises `ShareStateUnknown` when AWS did not answer. Keep the PNG in that case.
 
 M1 calls `show_dashboard(require_owner())` on the owner dashboard route. M3 verifies session ownership on every owner operation. A supplied owner ID alone is insufficient. M4 refreshes records after revoke and shows a retry message on failure.
 
@@ -124,7 +129,7 @@ M3 owns the status function. M4 imports it. Evaluate top to bottom, first match 
 
 - Require a separate high-entropy token for every link. Store only its hash. Reject an invalid token before fetching private data or changing counts. Anyone with a valid link can use it within its limits.
 - Opening the landing page or rerunning Streamlit consumes no views. An explicit reveal counts once when the server authorizes release of the protected bytes. Use a conditional DynamoDB update checking revocation, expiry and remaining views together. Record the success event in the same transaction. Do not release bytes if the transaction fails.
-- The last allowed reveal succeeds. The next attempt fails. Denied attempts never increment the counter. Record `SHARE_REVOKED` once when the owner revokes access.
+- The last allowed reveal succeeds. The next attempt fails. Denied attempts never increment the counter. Record `SHARE_REVOKED` once when the owner revokes access. Record `ERROR` when an allowed reveal fails because the PNG could not be loaded. It uses no view and is not a denied attempt.
 - Serve protected bytes through the checked backend. Do not display permanent S3 links. Revocation blocks future reveals. It cannot erase copies already saved by a recipient.
 
 ## 6. M4 dashboard acceptance example
