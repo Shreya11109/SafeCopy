@@ -9,6 +9,7 @@ from dashboard.mock_data import shares, get_share_status, access_logs
 from dashboard.analytics import calculate_analytics
 from dashboard.alerts import detect_suspicious_activity
 from dashboard.charts import show_charts
+from dashboard.receipts import show_receipts
 
 
 # ==========================================
@@ -40,7 +41,7 @@ alert_messages = {
 
 
 # ==========================================
-# 2. Initialize Mock Data
+# 2. Initialize Session Data
 # ==========================================
 
 def get_demo_data(owner_id):
@@ -105,7 +106,7 @@ def revoke_share(owner_id, copy_id):
 
 
 # ==========================================
-# 4. Dashboard
+# 4. Main Dashboard
 # ==========================================
 
 def show_dashboard(owner_id):
@@ -137,7 +138,7 @@ def show_dashboard(owner_id):
         )
 
     # ==========================================
-    # 5. Analytics
+    # 5. Calculate Analytics and Alerts
     # ==========================================
 
     analytics = calculate_analytics(
@@ -433,7 +434,15 @@ def show_dashboard(owner_id):
     st.divider()
 
     # ==========================================
-    # 11. Dashboard Controls
+    # 11. Sharing Receipts
+    # ==========================================
+
+    show_receipts(user_shares)
+
+    st.divider()
+
+    # ==========================================
+    # 12. Dashboard Controls
     # ==========================================
 
     col1, col2 = st.columns(2)
