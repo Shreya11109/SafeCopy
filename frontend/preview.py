@@ -21,11 +21,15 @@ def is_approved(result,png,terms):
  d,t=draft_fingerprint(png,terms); return isinstance(result,ApprovalResult) and result.matches(d,t)
 def show_exposure(stats):
  import streamlit as st
- if not stats or not any(k in stats for k in ("masked_fields","visible_fields","partial_fields","unreviewed_fields")):
+ keys=("masked_fields","visible_fields","partial_fields","unreviewed_fields")
+ if not isinstance(stats,dict) or not any(k in stats for k in keys):
   st.info("M2 privacy statistics unavailable; no exposure counts can be confirmed.")
   return
- s=stats; c=st.columns(4)
- for col,label,key in zip(c,["Fully masked","Visible","Partially visible","Unreviewed"],["masked_fields","visible_fields","partial_fields","unreviewed_fields"]): col.metric(label,int(s.get(key,0)))
+ c=st.columns(4)
+ for col,label,key in zip(c,["Fully masked","Visible","Partially visible","Unreviewed"],keys):
+  value=stats.get(key)
+  if isinstance(value,int) and not isinstance(value,bool) and value>=0: col.metric(label,value)
+  else: col.metric(label,"Unavailable")
 
 def map_preview_rect(left,top,width,height,preview_width,preview_height,original_width,original_height):
     """Map canvas rectangle coordinates to original normalized PNG pixel box."""
