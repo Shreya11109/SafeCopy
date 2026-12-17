@@ -1,14 +1,29 @@
+
 import os
 from dotenv import load_dotenv
+
 load_dotenv()
-AWS_PROFILE=os.getenv("AWS_PROFILE","safecopy").strip() or None
-AWS_DEFAULT_REGION=os.getenv("AWS_DEFAULT_REGION","ap-southeast-2").strip()
-S3_BUCKET_NAME=os.getenv("S3_BUCKET_NAME","").strip()
-DYNAMODB_SHARES_TABLE=os.getenv("DYNAMODB_SHARES_TABLE","SafeCopyShares").strip()
-DYNAMODB_EVENTS_TABLE=os.getenv("DYNAMODB_EVENTS_TABLE","SafeCopyEvents").strip()
-APP_BASE_URL=os.getenv("APP_BASE_URL","http://localhost:8501").strip()
-LOCAL_STORAGE=os.getenv("SAFECOPY_LOCAL_STORAGE",".safecopy-local").strip()
-OWNER_ID=os.getenv("OWNER_ID","").strip()
-OWNER_USERNAME=os.getenv("OWNER_USERNAME","").strip()
-OWNER_PASSWORD_HASH=os.getenv("OWNER_PASSWORD_HASH","").strip()
-SAFECOPY_ALLOW_LOCAL_STORAGE=os.getenv("SAFECOPY_ALLOW_LOCAL_STORAGE","false").strip().lower() in {"1","true","yes"}
+
+
+def _get(name, default=""):
+    return (os.environ.get(name) or default).strip()
+
+
+AWS_PROFILE = _get("AWS_PROFILE", "safecopy") or None
+AWS_DEFAULT_REGION = _get("AWS_DEFAULT_REGION", "ap-southeast-2")
+S3_BUCKET_NAME = _get("S3_BUCKET_NAME")
+
+DYNAMODB_SHARES_TABLE = _get("DYNAMODB_SHARES_TABLE", "SafeCopyShares")
+DYNAMODB_EVENTS_TABLE = _get("DYNAMODB_EVENTS_TABLE", "SafeCopyEvents")
+
+APP_BASE_URL = _get("APP_BASE_URL", "http://localhost:8501").rstrip("/")
+
+LOCAL_STORAGE = _get("SAFECOPY_LOCAL_STORAGE", ".safecopy-local")
+
+OWNER_ID = _get("OWNER_ID", "USER-001")
+OWNER_USERNAME = _get("OWNER_USERNAME", "riya")
+OWNER_PASSWORD_HASH = _get("OWNER_PASSWORD_HASH")
+
+SAFECOPY_ALLOW_LOCAL_STORAGE = (
+    _get("SAFECOPY_ALLOW_LOCAL_STORAGE", "false").lower() in ("1", "true", "yes")
+)
