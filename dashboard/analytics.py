@@ -1,4 +1,4 @@
-from dashboard.mock_data import get_share_status
+from backend.access_control import get_share_status
 
 
 def calculate_analytics(shares, now_utc):

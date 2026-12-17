@@ -1,8 +1,7 @@
 import streamlit as st
 
 from datetime import datetime, timezone, timedelta
-from dashboard.mock_data import get_share_status
-
+from backend.access_control import get_share_status
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
