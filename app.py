@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import streamlit as st
 from config.settings import APP_BASE_URL
-from integrations import require_owner, generate_copy_id, create_share, show_dashboard, IntegrationUnavailable, make_share_data, confirm_uncommitted, stable_expiry, process_recipient_copy
+from integrations import require_owner, generate_copy_id, create_share, show_dashboard, IntegrationUnavailable, make_share_data, confirm_uncommitted, stable_expiry, process_recipient_copy, make_recipient_draft
 from frontend.upload import validate_upload, new_document_id
 from frontend.preview import review_fields, map_preview_rect
 from frontend.s3_storage import upload_to_s3, delete_from_s3
@@ -70,7 +70,6 @@ elif page=="Prepare Document":
    cols=st.columns([4,1]); cols[0].write(field)
    if cols[1].button("Remove",key=f"remove_{field['field_id']}"):
     doc["manual"].remove(field); doc["approval"]=None; st.rerun()
-  doc["selected_fields"]=state.get("fields",doc["selected_fields"])
   try:
    from processing.ocr import extract_text
    from processing.privacy_rules import detect_sensitive_fields
@@ -80,7 +79,7 @@ elif page=="Prepare Document":
    selected_fields=st.multiselect("Confirmed detected fields",[f.get("field_type") for f in doc["detections"]],default=[f.get("field_type") for f in doc["detections"] if f.get("field_type") in doc["selected_fields"]],key="confirmed_detected")
    confirmed=[f for f in doc["detections"] if f.get("field_type") in selected_fields]+doc["manual"]
    if st.button("Process recipient copy with M2"):
-    copy_id=generate_copy_id(); final_png=process_recipient_copy(doc["image_bytes"],doc["recipient"],doc["purpose"],confirmed,copy_id); draft={"copy_id":copy_id,"recipient":doc["recipient"],"purpose":doc["purpose"],"fields":list(selected_fields)+["manual" for _ in doc["manual"]],"manual":list(doc["manual"]),"processed_png":final_png,"confirmed_masked_fields":list(dict.fromkeys(f["field_type"] for f in confirmed if f["field_type"]!="manual")),"stats":None,"approval":None,"expiry_state":{}}; doc.setdefault("drafts",[]).append(draft); st.success(f"Recipient copy {copy_id} prepared. Earlier recipient copies are retained.")
+    copy_id=generate_copy_id(); final_png=process_recipient_copy(doc["image_bytes"],doc["recipient"],doc["purpose"],confirmed,copy_id); draft=make_recipient_draft(copy_id,doc["recipient"],doc["purpose"],list(selected_fields)+["manual" for _ in doc["manual"]],doc["manual"],final_png,[f["field_type"] for f in confirmed if f["field_type"]!="manual"],None); doc.setdefault("drafts",[]).append(draft); st.success(f"Recipient copy {copy_id} prepared. Earlier recipient copies are retained.")
   except ImportError:
    st.info("M2 processing is unavailable. Add processing.ocr, processing.privacy_rules, processing.masking and processing.watermark. Sample detection is not a protection result.")
   except Exception as e: st.error(f"M2 processing failed: {e}")
