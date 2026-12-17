@@ -6,9 +6,11 @@ load_dotenv()
 
 
 def _get(name, default=""):
-    return (os.environ.get(name) or default).strip()
+    value = os.environ.get(name)
+    return (default if value is None else value).strip()
 
 
+# Empty AWS_PROFILE explicitly disables named-profile selection in hosted runtimes.
 AWS_PROFILE = _get("AWS_PROFILE", "safecopy") or None
 AWS_DEFAULT_REGION = _get("AWS_DEFAULT_REGION", "ap-southeast-2")
 S3_BUCKET_NAME = _get("S3_BUCKET_NAME")

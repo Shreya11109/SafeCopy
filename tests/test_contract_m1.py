@@ -3,7 +3,7 @@ from PIL import Image
 import pytest
 from frontend.upload import validate_upload,new_document_id
 from frontend.preview import review_fields
-from integrations import generate_copy_id,IntegrationUnavailable
+from integrations import generate_copy_id
 
 def png():
  b=BytesIO(); Image.new("RGB",(20,10)).save(b,"PNG"); return b.getvalue()
@@ -13,8 +13,10 @@ def test_document_ids_unique(): assert new_document_id()!=new_document_id()
 def test_review_fields_accepts_valid_pixel_box(): assert review_fields(png(),[{"field_id":"manual-001","field_type":"manual","box":[1,2,5,8]}])[0]["field_type"]=="manual"
 def test_review_rejects_invalid_box():
  with pytest.raises(ValueError): review_fields(png(),[{"field_id":"x","field_type":"manual","box":[1,2,25,8]}])
-def test_m3_unavailable_is_explicit():
- with pytest.raises(IntegrationUnavailable): generate_copy_id()
+def test_merged_m3_generates_unique_contract_copy_ids():
+ first, second = generate_copy_id(), generate_copy_id()
+ assert first.startswith("COPY-") and second.startswith("COPY-")
+ assert first != second
 
 def test_share_payload_exact_keys_and_validation():
  from integrations import make_share_data

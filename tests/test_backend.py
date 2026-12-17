@@ -302,18 +302,19 @@ def test_revoke_all_reports_failures(monkeypatch):
 
 def recipient_page(copy_id, token):
     import io
-    from PIL import Image
-    import frontend.s3_storage as storage
     from backend.recipient import show_recipient_page
-    out = io.BytesIO()
-    Image.new("RGB", (4, 4)).save(out, "PNG")
-    storage.get_from_s3 = lambda key: out.getvalue()
     show_recipient_page(copy_id, token)
 
 
 def test_page_counts_only_button_clicks(monkeypatch):
     copy_id, token = make_share(max_views=1)
     monkeypatch.undo()  # give the page Streamlit's real session_state
+    import io
+    from PIL import Image
+    import frontend.s3_storage as storage
+    out = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(out, "PNG")
+    monkeypatch.setattr(storage, "get_from_s3", lambda key: out.getvalue())
 
     page = AppTest.from_function(recipient_page, args=(copy_id, token)).run()
     page.run()
