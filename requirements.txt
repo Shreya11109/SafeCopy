@@ -1,0 +1,7 @@
+streamlit
+boto3[crt]
+pillow
+pytesseract
+opencv-python-headless
+numpy
+python-dotenv
