@@ -1,5 +1,6 @@
 
 import streamlit as st
+
 from datetime import datetime, timezone, timedelta
 from copy import deepcopy
 from uuid import uuid4
@@ -7,6 +8,7 @@ from uuid import uuid4
 from dashboard.mock_data import shares, get_share_status, access_logs
 from dashboard.analytics import calculate_analytics
 from dashboard.alerts import detect_suspicious_activity
+from dashboard.charts import show_charts
 
 
 # ==========================================
@@ -38,7 +40,7 @@ alert_messages = {
 
 
 # ==========================================
-# 2. Initialize Mock Session Data
+# 2. Initialize Mock Data
 # ==========================================
 
 def get_demo_data(owner_id):
@@ -69,7 +71,7 @@ def get_demo_data(owner_id):
 
 
 # ==========================================
-# 3. Revoke Access Function
+# 3. Revoke Access
 # ==========================================
 
 def revoke_share(owner_id, copy_id):
@@ -103,7 +105,7 @@ def revoke_share(owner_id, copy_id):
 
 
 # ==========================================
-# 4. Main Dashboard Function
+# 4. Dashboard
 # ==========================================
 
 def show_dashboard(owner_id):
@@ -116,9 +118,7 @@ def show_dashboard(owner_id):
         "Monitor your shared documents and manage access."
     )
 
-    st.caption(
-        "Demo Mode | Using simulated document records"
-    )
+    st.caption("Demo Mode • Simulated document records")
 
     st.divider()
 
@@ -137,7 +137,7 @@ def show_dashboard(owner_id):
         )
 
     # ==========================================
-    # 5. Calculate Analytics
+    # 5. Analytics
     # ==========================================
 
     analytics = calculate_analytics(
@@ -145,8 +145,10 @@ def show_dashboard(owner_id):
         now_utc
     )
 
+    alerts = detect_suspicious_activity(user_logs)
+
     # ==========================================
-    # 6. Overview Metric Cards
+    # 6. Metric Cards
     # ==========================================
 
     col1, col2, col3 = st.columns(3)
@@ -198,7 +200,19 @@ def show_dashboard(owner_id):
     st.divider()
 
     # ==========================================
-    # 7. Sharing History
+    # 7. Interactive Charts
+    # ==========================================
+
+    show_charts(
+        analytics,
+        user_shares,
+        user_logs
+    )
+
+    st.divider()
+
+    # ==========================================
+    # 8. Sharing History
     # ==========================================
 
     st.subheader("📋 Sharing History")
@@ -263,7 +277,7 @@ def show_dashboard(owner_id):
     st.divider()
 
     # ==========================================
-    # 8. Manage Access
+    # 9. Manage Access
     # ==========================================
 
     st.subheader("🔐 Manage Access")
@@ -307,8 +321,8 @@ def show_dashboard(owner_id):
             if st.session_state.get(pending_key) == copy_id:
 
                 st.warning(
-                    "Are you sure you want to revoke access "
-                    "to this document?"
+                    "Are you sure you want to revoke "
+                    "access to this document?"
                 )
 
                 confirm_col, cancel_col = st.columns(2)
@@ -334,8 +348,8 @@ def show_dashboard(owner_id):
                             )
 
                             st.session_state[success_key] = (
-                                f"{copy_id} access revoked "
-                                "successfully in demo mode."
+                                f"{copy_id} revoked successfully "
+                                "in demo mode."
                             )
 
                             st.rerun()
@@ -363,10 +377,8 @@ def show_dashboard(owner_id):
     st.divider()
 
     # ==========================================
-    # 9. Security Alerts
+    # 10. Security Alerts
     # ==========================================
-
-    alerts = detect_suspicious_activity(user_logs)
 
     st.subheader("🚨 Security Alerts")
 
@@ -421,7 +433,7 @@ def show_dashboard(owner_id):
     st.divider()
 
     # ==========================================
-    # 10. Dashboard Controls
+    # 11. Dashboard Controls
     # ==========================================
 
     col1, col2 = st.columns(2)
