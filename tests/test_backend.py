@@ -464,3 +464,80 @@ def test_authenticated_app_renders_owner_workspace(monkeypatch):
     )
 
     assert page.session_state["owner_id"] == OWNER
+   # ==========================================
+# Amazon Cognito Security Tests
+# ==========================================
+
+@pytest.mark.parametrize("field,value", [
+    ("email_verified", False),
+    ("iss", "https://invalid-provider.example"),
+    ("aud", "wrong-client-id"),
+    ("sub", ""),
+    ("exp", 0),
+])
+def test_invalid_cognito_identity_is_refused(
+    monkeypatch, field, value
+):
+    user = mock_cognito_user(monkeypatch)
+
+    claims = user.to_dict()
+    claims[field] = value
+
+    user.to_dict = lambda: claims.copy()
+
+    with pytest.raises(PermissionError):
+        cognito_auth.require_owner()
+
+
+def test_cognito_session_timeout(monkeypatch):
+
+    mock_cognito_user(monkeypatch)
+
+    assert cognito_auth.require_owner() == OWNER
+
+    st.session_state["owner_last_seen"] = (
+        time.time()
+        - cognito_auth.SESSION_TIMEOUT_SECONDS
+        - 1
+    )
+
+    with pytest.raises(PermissionError):
+        cognito_auth.require_owner()
+
+    assert "owner_id" not in st.session_state
+
+
+def test_cognito_account_switch_clears_documents(monkeypatch):
+
+    mock_cognito_user(monkeypatch, sub="001")
+
+    assert cognito_auth.require_owner() == "USER-001"
+
+    st.session_state["docs"] = ["private-document"]
+    st.session_state["copies"] = ["private-copy"]
+
+    mock_cognito_user(monkeypatch, sub="002")
+
+    assert cognito_auth.require_owner() == "USER-002"
+
+    assert "docs" not in st.session_state
+    assert "copies" not in st.session_state
+
+
+def test_cognito_logout_clears_private_data(monkeypatch):
+
+    mock_cognito_user(monkeypatch)
+
+    assert cognito_auth.require_owner() == OWNER
+
+    st.session_state["docs"] = ["private-document"]
+    st.session_state["copies"] = ["private-copy"]
+
+    cognito_auth.logout()
+
+    assert "owner_id" not in st.session_state
+    assert "docs" not in st.session_state
+    assert "copies" not in st.session_state
+
+    with pytest.raises(PermissionError):
+        cognito_auth.require_owner() 
