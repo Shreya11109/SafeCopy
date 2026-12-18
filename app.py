@@ -374,8 +374,38 @@ elif page=="My Shared Documents":
    elif copy_id in records:
     st.caption("M3 does not return previously issued private links. The link is only available in the session where it was created.")
    masked=record.get("masked_fields",local.get("masked_fields",[]))
+
    st.caption("M2 confirmed masked fields: " + (", ".join(masked) if masked else "none confirmed / unavailable"))
-   if copy_id in records and status=="ACTIVE" and revoke_share:
+  if copy_id in records:
+       from backend.sharing import get_owner_protected_copy
+
+       if st.button(
+           "👁 View Protected Copy",
+           key=f"preview_{copy_id}"
+       ):
+           try:
+               with st.spinner("Loading protected document..."):
+                   protected_png = get_owner_protected_copy(
+                       owner_id,
+                       copy_id
+                   )
+
+               st.image(
+                   protected_png,
+                   caption="Protected recipient copy",
+                   width="stretch"
+               )
+
+               st.caption(
+                   "Owner preview does not consume recipient views."
+               )
+
+           except PermissionError:
+               st.error("You do not have access to this document.")
+
+           except Exception:
+               st.error("Unable to load the protected document.")
+  if copy_id in records and status=="ACTIVE" and revoke_share:
     if st.checkbox("Confirm revocation",key=f"confirm_revoke_{copy_id}"):
      if st.button("Revoke access",key=f"revoke_{copy_id}"):
       try:

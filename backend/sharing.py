@@ -114,3 +114,21 @@ def revoke_all(owner_id):
             done = False
         result["revoked" if done else "failed"].append(share["copy_id"])
     return result
+def get_owner_protected_copy(owner_id, copy_id):
+    """Allow an authenticated owner to preview their protected copy."""
+
+    from frontend.s3_storage import get_from_s3
+
+    verify_owner(owner_id)
+
+    share = database.get_share_internal(copy_id)
+
+    if not share or share.get("owner_id") != owner_id:
+        raise PermissionError("Document access denied.")
+
+    expected_key = f"protected/{owner_id}/{copy_id}.png"
+
+    if share.get("s3_key") != expected_key:
+        raise PermissionError("Invalid document storage path.")
+
+    return get_from_s3(expected_key)
