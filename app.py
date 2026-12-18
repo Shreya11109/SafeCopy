@@ -185,9 +185,14 @@ elif page=="Prepare Document":
    st.markdown("#### Mark missed regions")
    try:
     from streamlit_drawable_canvas import st_canvas
+    
     result=st_canvas(background_image=overlay,fill_color="rgba(57,217,138,0.18)",stroke_color="#39d98a",stroke_width=3,update_streamlit=True,height=display_h,width=display_w,drawing_mode="rect",key=f"canvas_{doc['document_id']}_{len(doc.get('manual',[]))}")
+    
     if st.button("Add selected regions",key=f"add_regions_{doc['document_id']}") and result.json_data:
-     shapes=[obj for obj in result.json_data.get("objects",[]) if obj.get("type")=="rect"]
+     shapes=[obj for obj in result.json_data.get("objects",[]) if str(obj.get("type","")).lower()=="rect"]
+ 
+
+                              
      added=[{"field_id":f"manual-{uuid.uuid4().hex[:8]}","field_type":"manual","box":map_preview_rect(obj["left"],obj["top"],obj["width"],obj["height"],display_w,display_h,width,height)} for obj in shapes]
      if added: doc["manual"]=review_fields(doc["image_bytes"],doc.get("manual",[])+added); doc["approval"]=None; st.rerun()
    except ImportError: st.error("Install streamlit-drawable-canvas to select manual regions.")
