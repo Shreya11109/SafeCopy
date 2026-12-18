@@ -268,7 +268,27 @@ elif page=="Review and Approve":
    st.markdown(f"**Copy ID**  `{draft['copy_id']}`")
    recipient=st.text_input("Recipient",draft["recipient"],key=f"recipient_{draft['copy_id']}")
    purpose=st.selectbox("Purpose",ALLOWED_PURPOSES,index=ALLOWED_PURPOSES.index(draft["purpose"]),key=f"purpose_{draft['copy_id']}")
-   expiry_hours=st.selectbox("Link expiry",[1,6,24,72],index=2,key=f"expiry_{draft['copy_id']}")
+   expiry_options = {
+       "1 minute": 1 / 60,
+       "5 minutes": 5 / 60,
+       "15 minutes": 15 / 60,
+       "30 minutes": 30 / 60,
+       "1 hour": 1,
+       "6 hours": 6,
+       "24 hours": 24,
+       "72 hours": 72
+   }
+
+   expiry_label = st.selectbox(
+       "Link expiry",
+       list(expiry_options.keys()),
+       index=6,
+       key=f"expiry_{draft['copy_id']}"
+   )
+
+   expiry_hours = expiry_options[expiry_label]
+
+
    max_views=st.number_input("Maximum views",1,100,3,key=f"views_{draft['copy_id']}")
    if recipient!=draft["recipient"] or purpose!=draft["purpose"]:
     draft["approval"]=None; draft["invalidated"]=True
