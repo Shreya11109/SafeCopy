@@ -3,14 +3,44 @@ from datetime import datetime,timedelta,timezone
 import pytest
 import integrations
 
-def test_auth_calls_login_before_returning_unauthenticated(monkeypatch):
- calls=[]; m=types.ModuleType("backend.auth"); m.show_login_page=lambda:calls.append("login"); m.require_owner=lambda:None
- monkeypatch.setitem(sys.modules,"backend.auth",m)
- assert integrations.require_owner() is None and calls==["login"]
-def test_auth_returns_authenticated_owner_without_login(monkeypatch):
- calls=[]; m=types.ModuleType("backend.auth"); m.show_login_page=lambda:calls.append("login"); m.require_owner=lambda:"owner-1"
- monkeypatch.setitem(sys.modules,"backend.auth",m)
- assert integrations.require_owner()=="owner-1" and calls==[]
+def test_auth_calls_login_before_returning_unauthenticated(
+    monkeypatch
+):
+    calls = []
+
+    m = types.ModuleType("backend.cognito_auth")
+
+    m.show_login_page = lambda: calls.append("login")
+    m.require_owner = lambda: None
+
+    monkeypatch.setitem(
+        sys.modules,
+        "backend.cognito_auth",
+        m
+    )
+
+    assert integrations.require_owner() is None
+    assert calls == ["login"]
+
+
+def test_auth_returns_authenticated_owner_without_login(
+    monkeypatch
+):
+    calls = []
+
+    m = types.ModuleType("backend.cognito_auth")
+
+    m.show_login_page = lambda: calls.append("login")
+    m.require_owner = lambda: "owner-1"
+
+    monkeypatch.setitem(
+        sys.modules,
+        "backend.cognito_auth",
+        m
+    )
+
+    assert integrations.require_owner() == "owner-1"
+    assert calls == []
 def test_shared_settings_import_has_both_m1_m3_settings():
  from config import settings
  for name in ("LOCAL_STORAGE","AWS_PROFILE","OWNER_ID","OWNER_USERNAME","OWNER_PASSWORD_HASH","DYNAMODB_SHARES_TABLE","DYNAMODB_EVENTS_TABLE"): assert hasattr(settings,name)

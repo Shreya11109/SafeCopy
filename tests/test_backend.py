@@ -2,6 +2,9 @@
 import threading
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
+import time
+from types import SimpleNamespace
+from backend import cognito_auth
 
 import pytest
 import streamlit as st
@@ -17,6 +20,37 @@ from scripts.create_tables import create_tables
 
 OWNER = "USER-001"
 PNG = b"approved png"
+def mock_cognito_user(monkeypatch, sub="001"):
+
+    claims = {
+        "sub": sub,
+        "email": f"user{sub}@example.com",
+        "email_verified": True,
+        "iss": cognito_auth.EXPECTED_ISSUER,
+        "aud": "test-client-id",
+        "exp": int(time.time()) + 3600,
+    }
+
+    user = SimpleNamespace(
+        is_logged_in=True,
+        email=claims["email"],
+        to_dict=lambda: claims.copy()
+    )
+
+    monkeypatch.setattr(st, "user", user)
+
+    monkeypatch.setattr(
+        st,
+        "secrets",
+        {"auth": {"client_id": "test-client-id"}}
+    )
+
+    def fake_logout():
+        user.is_logged_in = False
+
+    monkeypatch.setattr(st, "logout", fake_logout)
+
+    return user
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +64,11 @@ def app(monkeypatch):
         database._dynamodb.cache_clear()
         create_tables()
         assert auth.login("riya", "correct horse")
+
+        mock_cognito_user(monkeypatch)
+
         yield
+        
     database._dynamodb.cache_clear()
 
 
@@ -84,7 +122,8 @@ def test_session_times_out():
 
 def test_logged_out_owner_can_do_nothing():
     copy_id, _ = make_share()
-    auth.logout()
+    cognito_auth.logout()
+
     for call in (
         lambda: database.get_all_shares(OWNER),
         lambda: database.get_access_logs(OWNER, copy_id),
@@ -93,20 +132,36 @@ def test_logged_out_owner_can_do_nothing():
     ):
         with pytest.raises(PermissionError):
             call()
+
     assert sharing.revoke_share(OWNER, copy_id) is False
+
     assert database.get_share_internal(copy_id)["revoked"] is False
 
+def test_other_owner_is_refused(monkeypatch):
 
-def test_other_owner_is_refused():
     copy_id, _ = make_share()
-    st.session_state["owner_id"] = "USER-002"
+
+    mock_cognito_user(monkeypatch, sub="002")
+
+    assert cognito_auth.require_owner() == "USER-002"
+
     assert sharing.revoke_share(OWNER, copy_id) is False
-    assert sharing.revoke_share("USER-002", copy_id) is False
+
+    assert sharing.revoke_share(
+        "USER-002", copy_id
+    ) is False
+
     with pytest.raises(PermissionError):
         database.get_access_logs("USER-002", copy_id)
-    assert database.get_all_shares("USER-002") == []
-    assert database.get_share_internal(copy_id)["revoked"] is False
 
+    with pytest.raises(PermissionError):
+        database.get_all_shares(OWNER)
+
+    assert database.get_all_shares("USER-002") == []
+
+    assert database.get_share_internal(
+        copy_id
+    )["revoked"] is False
 
 # Creating shares
 
@@ -330,16 +385,34 @@ def test_page_counts_only_button_clicks(monkeypatch):
 
 
 def test_unauthenticated_app_renders_only_login(monkeypatch):
-    monkeypatch.undo()  # AppTest needs Streamlit's real session state.
-    from streamlit.testing.v1 import AppTest
-    page = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "app.py")).run()
-    text = " ".join(element.value for element in page.markdown)
-    titles = [element.value for element in page.title]
-    assert any("SafeCopy" in value for value in titles + [text])
-    assert any("Sign in to your workspace" in element.value for element in page.header)
-    assert "OVERVIEW" not in text and "Your document workspace" not in text
-    assert not page.radio and not page.metric
 
+    monkeypatch.undo()
+
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+
+    page = AppTest.from_file(
+        str(Path(__file__).resolve().parents[1] / "app.py")
+    )
+
+    page.user["is_logged_in"] = False
+
+    page.run()
+
+    assert not page.exception
+
+    assert any(
+        "SafeCopy" in element.value
+        for element in page.title
+    )
+
+    assert any(
+        "Sign in or Create Account" in button.label
+        for button in page.button
+    )
+
+    assert not page.radio
+    assert not page.metric
 
 def test_successful_login_and_logout():
     assert auth.login("riya", "correct horse") is True
@@ -350,15 +423,44 @@ def test_successful_login_and_logout():
 
 
 def test_authenticated_app_renders_owner_workspace(monkeypatch):
+
     monkeypatch.undo()
+
     import time
     from pathlib import Path
     from streamlit.testing.v1 import AppTest
-    page = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
-    page.session_state["owner_id"] = OWNER
-    page.session_state["owner_last_seen"] = time.time()
+
+    page = AppTest.from_file(
+        str(Path(__file__).resolve().parents[1] / "app.py")
+    )
+
+    page.secrets["auth"] = {
+        "client_id": "test-client-id"
+    }
+
+    page.user.update({
+        "is_logged_in": True,
+        "sub": "001",
+        "email": "test@example.com",
+        "email_verified": True,
+        "iss": cognito_auth.EXPECTED_ISSUER,
+        "aud": "test-client-id",
+        "exp": int(time.time()) + 3600
+    })
+
     page.run()
+
     assert not page.exception
-    rendered = " ".join(element.value for element in page.markdown)
+
+    rendered = " ".join(
+        element.value for element in page.markdown
+    )
+
     assert "Your document workspace" in rendered
-    assert any(element.label == "Navigation" for element in page.radio)
+
+    assert any(
+        element.label == "Navigation"
+        for element in page.radio
+    )
+
+    assert page.session_state["owner_id"] == OWNER

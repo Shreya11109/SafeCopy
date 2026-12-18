@@ -6,15 +6,33 @@ from pathlib import Path
 from PIL import Image
 
 from streamlit.testing.v1 import AppTest
+from backend import cognito_auth
 
 
 APP = Path(__file__).resolve().parents[1] / "app.py"
 
 
 def signed_in_app():
+
     page = AppTest.from_file(str(APP))
+
+    page.secrets["auth"] = {
+        "client_id": "test-client-id"
+    }
+
+    page.user.update({
+        "is_logged_in": True,
+        "sub": "001",
+        "email": "test@example.com",
+        "email_verified": True,
+        "iss": cognito_auth.EXPECTED_ISSUER,
+        "aud": "test-client-id",
+        "exp": int(time.time()) + 3600
+    })
+
     page.session_state["owner_id"] = "USER-001"
     page.session_state["owner_last_seen"] = time.time()
+
     return page
 
 
