@@ -56,13 +56,29 @@ def verify_owner(owner_id):
 
 
 def show_login_page():
-    """Render the login form."""
-    st.title("SafeCopy owner login")
-    with st.form("login_form"):
-        username = st.text_input("Username")
-        password = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Log in")
-    if submitted:
-        if login(username, password):
-            st.rerun()
-        st.error("Wrong username or password.")
+    """Render the existing M3 login form with SafeCopy's shared presentation."""
+    from frontend.theme import apply_theme
+    apply_theme()
+
+    left, center, right = st.columns([1, 1.35, 1], gap="large")
+    with center:
+        with st.container(border=True, key="safecopy-login-card"):
+            st.markdown(
+                "<div style='text-align:center;padding:.35rem 0 .65rem'>"
+                "<div style='font-size:2rem;font-weight:800;letter-spacing:-.04em'>🔒 SafeCopy</div>"
+                "<div style='color:#9eada3;margin:.45rem 0 1.2rem'>Private document workspace</div>"
+                "</div>",
+                unsafe_allow_html=True,
+            )
+            st.header("Sign in to your workspace")
+            st.caption("Use your owner account to manage protected document copies.")
+            with st.form("login_form"):
+                username = st.text_input("Username", placeholder="Enter your username")
+                password = st.text_input("Password", type="password", placeholder="Enter your password")
+                submitted = st.form_submit_button(
+                    "Log in securely", type="primary", use_container_width=True
+                )
+            if submitted:
+                if login(username, password):
+                    st.rerun()
+                st.error("Wrong username or password.")

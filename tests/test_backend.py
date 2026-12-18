@@ -302,18 +302,19 @@ def test_revoke_all_reports_failures(monkeypatch):
 
 def recipient_page(copy_id, token):
     import io
-    from PIL import Image
-    import frontend.s3_storage as storage
     from backend.recipient import show_recipient_page
-    out = io.BytesIO()
-    Image.new("RGB", (4, 4)).save(out, "PNG")
-    storage.get_from_s3 = lambda key: out.getvalue()
     show_recipient_page(copy_id, token)
 
 
 def test_page_counts_only_button_clicks(monkeypatch):
     copy_id, token = make_share(max_views=1)
     monkeypatch.undo()  # give the page Streamlit's real session_state
+    import io
+    from PIL import Image
+    import frontend.s3_storage as storage
+    out = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(out, "PNG")
+    monkeypatch.setattr(storage, "get_from_s3", lambda key: out.getvalue())
 
     page = AppTest.from_function(recipient_page, args=(copy_id, token)).run()
     page.run()
@@ -326,3 +327,38 @@ def test_page_counts_only_button_clicks(monkeypatch):
     assert views(copy_id) == 1
     bad = AppTest.from_function(recipient_page, args=(copy_id, "wrong")).run()
     assert "not valid" in bad.error[0].value and not bad.button
+
+
+def test_unauthenticated_app_renders_only_login(monkeypatch):
+    monkeypatch.undo()  # AppTest needs Streamlit's real session state.
+    from streamlit.testing.v1 import AppTest
+    page = AppTest.from_file(str(__import__("pathlib").Path(__file__).resolve().parents[1] / "app.py")).run()
+    text = " ".join(element.value for element in page.markdown)
+    titles = [element.value for element in page.title]
+    assert any("SafeCopy" in value for value in titles + [text])
+    assert any("Sign in to your workspace" in element.value for element in page.header)
+    assert "OVERVIEW" not in text and "Your document workspace" not in text
+    assert not page.radio and not page.metric
+
+
+def test_successful_login_and_logout():
+    assert auth.login("riya", "correct horse") is True
+    assert auth.require_owner() == OWNER
+    auth.logout()
+    with pytest.raises(PermissionError):
+        auth.require_owner()
+
+
+def test_authenticated_app_renders_owner_workspace(monkeypatch):
+    monkeypatch.undo()
+    import time
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    page = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app.py"))
+    page.session_state["owner_id"] = OWNER
+    page.session_state["owner_last_seen"] = time.time()
+    page.run()
+    assert not page.exception
+    rendered = " ".join(element.value for element in page.markdown)
+    assert "Your document workspace" in rendered
+    assert any(element.label == "Navigation" for element in page.radio)

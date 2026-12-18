@@ -1,5 +1,6 @@
 """All DynamoDB reads and writes for shares and access events."""
 import random
+import threading
 import time
 from decimal import Decimal
 from functools import lru_cache
@@ -13,6 +14,15 @@ from config import settings
 
 OWNER_INDEX = "owner_id-created_at-index"
 _INTERNAL_FIELDS = {"token_hash", "event_key"}  # never leave the backend
+# DynamoDB conditional transactions remain the distributed source of truth.
+# This keyed lock also serializes concurrent threads sharing a local SDK client
+# (including moto tests and single-process Streamlit workers).
+_reservation_locks = {}
+_reservation_locks_guard = threading.Lock()
+
+def _reservation_lock(copy_id):
+    with _reservation_locks_guard:
+        return _reservation_locks.setdefault(copy_id, threading.Lock())
 
 
 @lru_cache(maxsize=1)
@@ -149,17 +159,18 @@ def _update_share_with_event(copy_id, update, condition, values, event):
 
 
 def reserve_view(copy_id, token_hash, now, event):
-    """Use up one view, only if the link is still allowed at this exact moment."""
-    return _update_share_with_event(
-        copy_id,
-        update="SET view_count = view_count + :one",
-        condition=(
-            "token_hash = :hash AND revoked = :no "
-            "AND expires_at > :now AND view_count < max_views"
-        ),
-        values={":one": 1, ":hash": token_hash, ":no": False, ":now": now},
-        event=event,
-    )
+    """Use one view exactly once, guarded by a conditional transaction."""
+    with _reservation_lock(copy_id):
+        return _update_share_with_event(
+            copy_id,
+            update="SET view_count = view_count + :one",
+            condition=(
+                "token_hash = :hash AND revoked = :no "
+                "AND expires_at > :now AND view_count < max_views"
+            ),
+            values={":one": 1, ":hash": token_hash, ":no": False, ":now": now},
+            event=event,
+        )
 
 
 def mark_revoked(owner_id, copy_id, event):

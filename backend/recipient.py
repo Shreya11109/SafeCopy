@@ -32,7 +32,11 @@ def _current_request(key):
 
 def show_recipient_page(copy_id, token):
     """Opening or refreshing this page uses no views. Only the button does."""
-    st.title("SafeCopy")
+    from frontend.theme import apply_theme
+    apply_theme()
+    st.markdown("<div class='sc-brand'>🔒 SafeCopy</div><div class='sc-tagline'>Private document delivery</div>", unsafe_allow_html=True)
+    st.markdown("<div class='sc-eyebrow'>SECURE RECIPIENT ACCESS</div>", unsafe_allow_html=True)
+    st.title("A document was shared with you")
     try:
         share = find_share(copy_id, token)
         if not share:
@@ -40,9 +44,10 @@ def show_recipient_page(copy_id, token):
             return
         status = get_share_status(share, utc_now())
         expiry = parse_utc(share["expires_at"]).astimezone(ZoneInfo("Asia/Kolkata"))
-        st.write("A protected document has been shared with you.")
-        st.text(f"For: {share['recipient_name']}\nPurpose: {share['purpose']}")
-        st.caption(f"Available until {expiry:%d %b %Y, %I:%M %p} IST. Each reveal uses one view.")
+        with st.container(border=True):
+            st.markdown(f"**Shared with**  {share['recipient_name']}")
+            st.markdown(f"**Purpose**  {share['purpose']}")
+            st.caption(f"Available until {expiry:%d %b %Y, %I:%M %p} IST · Each explicit reveal uses one view.")
         if status != "ACTIVE":
             st.warning(MESSAGES[status])
 

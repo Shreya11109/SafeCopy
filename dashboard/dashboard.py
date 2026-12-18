@@ -2,10 +2,10 @@
 import streamlit as st
 
 from datetime import datetime, timezone, timedelta
-from copy import deepcopy
-from uuid import uuid4
+from backend import database, sharing
+from backend.access_control import get_share_status, utc_now
+from botocore.exceptions import BotoCoreError, ClientError
 
-from dashboard.mock_data import shares, get_share_status, access_logs
 from dashboard.analytics import calculate_analytics
 from dashboard.alerts import detect_suspicious_activity
 from dashboard.charts import show_charts
@@ -92,35 +92,28 @@ def apply_styles():
     """, unsafe_allow_html=True)
 
 
+  # ==========================================
+# 3. Backend Data Integration
 # ==========================================
-# 3. Mock Session Data
-# ==========================================
 
-def get_demo_data(owner_id):
+def get_dashboard_data(owner_id):
 
-    key = f"demo_data_{owner_id}"
+    user_shares = database.get_all_shares(owner_id)
 
-    if key not in st.session_state:
+    user_logs = []
 
-        user_shares = [
-            share for share in shares
-            if share["owner_id"] == owner_id
-        ]
+    for share in user_shares:
 
-        user_copy_ids = {
-            share["copy_id"] for share in user_shares
-        }
+        copy_id = share["copy_id"]
 
-        user_logs = [
-            event for event in access_logs
-            if event["copy_id"] in user_copy_ids
-        ]
-
-        st.session_state[key] = deepcopy(
-            (user_shares, user_logs)
+        logs = database.get_access_logs(
+            owner_id,
+            copy_id
         )
 
-    return st.session_state[key]
+        user_logs.extend(logs)
+
+    return user_shares, user_logs
 
 
 # ==========================================
@@ -129,32 +122,28 @@ def get_demo_data(owner_id):
 
 def revoke_share(owner_id, copy_id):
 
-    user_shares, user_logs = get_demo_data(owner_id)
+    try:
 
-    for share in user_shares:
+        success = sharing.revoke_share(
+            owner_id,
+            copy_id
+        )
 
-        if (
-            share["owner_id"] == owner_id
-            and share["copy_id"] == copy_id
-        ):
-
-            if not share["revoked"]:
-
-                share["revoked"] = True
-
-                user_logs.append({
-                    "event_id": str(uuid4()),
-                    "copy_id": copy_id,
-                    "timestamp": datetime.now(
-                        timezone.utc
-                    ).isoformat(),
-                    "event_type": "SHARE_REVOKED"
-                })
-
+        if success:
             return True
 
-    return False
+        st.warning("Unable to revoke this link.")
+        st.stop()
 
+    except PermissionError:
+
+        st.error("Your session has expired. Please log in again.")
+        st.stop()
+
+    except (ClientError, BotoCoreError):
+
+        st.error("Unable to update access. Please try again.")
+        st.stop()  
 
 # ==========================================
 # 5. Sidebar Navigation
@@ -199,27 +188,9 @@ def show_sidebar(owner_id, analytics, alerts):
             width="stretch"
         )
 
-        if st.button(
-            "Reset Demo Data",
-            key="sc_reset",
-            width="stretch"
-        ):
-
-            st.session_state.pop(
-                f"demo_data_{owner_id}",
-                None
-            )
-
-            st.session_state.pop(
-                f"notice_{owner_id}",
-                None
-            )
-
-            st.rerun()
-
         st.divider()
 
-        st.caption("SafeCopy • Demo Mode")
+        st.caption("SafeCopy • Privacy First")
 
     return page
 
@@ -562,9 +533,31 @@ def show_dashboard(owner_id):
 
     apply_styles()
 
-    user_shares, user_logs = get_demo_data(owner_id)
+    if not owner_id:
 
-    now_utc = datetime.now(timezone.utc)
+        st.error("Please log in to access your dashboard.")
+        st.stop()
+
+    try:
+
+        user_shares, user_logs = get_dashboard_data(
+            owner_id
+        )
+
+    except PermissionError:
+
+        st.error("Session expired. Please log in again.")
+        st.stop()
+
+    except (ClientError, BotoCoreError):
+
+        st.error(
+            "Unable to load dashboard data. "
+            "Please check your AWS configuration."
+        )
+        st.stop()
+
+    now_utc = utc_now()
 
     analytics = calculate_analytics(
         user_shares,
@@ -582,7 +575,7 @@ def show_dashboard(owner_id):
     )
 
     st.caption(
-        "SAFECOPY  /  OWNER DASHBOARD  /  DEMO MODE"
+        "SAFECOPY / OWNER DASHBOARD"
     )
 
     st.title(page)
@@ -595,7 +588,7 @@ def show_dashboard(owner_id):
     if notice:
 
         st.success(
-            f"{notice} access revoked in demo mode."
+            f"{notice} access revoked successfully."
         )
 
     if page == "Overview":

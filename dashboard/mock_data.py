@@ -11,8 +11,8 @@ shares = [
         "purpose": "PG Verification",
         "s3_key": "protected/USER-001/COPY-001.png",
         "masked_fields": ["aadhaar", "dob", "phone"],
-        "created_at": (now - timedelta(hours=2)).isoformat(),
-        "expires_at": (now + timedelta(days=1)).isoformat(),
+        "created_at": (now - timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at": (now + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "max_views": 5,
         "view_count": 2,
         "revoked": False
@@ -25,8 +25,8 @@ shares = [
         "purpose": "KYC Verification",
         "s3_key": "protected/USER-001/COPY-002.png",
         "masked_fields": ["phone"],
-        "created_at": (now - timedelta(days=2)).isoformat(),
-        "expires_at": (now - timedelta(days=1)).isoformat(),
+        "created_at": (now - timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at": (now - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "max_views": 5,
         "view_count": 3,
         "revoked": False
@@ -39,8 +39,8 @@ shares = [
         "purpose": "Hotel Check-in",
         "s3_key": "protected/USER-001/COPY-003.png",
         "masked_fields": ["aadhaar", "pan"],
-        "created_at": (now - timedelta(hours=5)).isoformat(),
-        "expires_at": (now + timedelta(days=2)).isoformat(),
+        "created_at": (now - timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at": (now + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "max_views": 4,
         "view_count": 1,
         "revoked": True
@@ -53,8 +53,8 @@ shares = [
         "purpose": "Membership",
         "s3_key": "protected/USER-001/COPY-004.png",
         "masked_fields": ["dob"],
-        "created_at": (now - timedelta(hours=3)).isoformat(),
-        "expires_at": (now + timedelta(days=3)).isoformat(),
+        "created_at": (now - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "expires_at": (now + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "max_views": 3,
         "view_count": 3,
         "revoked": False
@@ -76,37 +76,37 @@ access_logs = [
     {
         "event_id": "EVT-001",
         "copy_id": "COPY-004",
-        "timestamp": (now - timedelta(seconds=50)).isoformat(),
+        "timestamp": (now - timedelta(seconds=50)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "VIEW_SUCCESS"
     },
     {
         "event_id": "EVT-002",
         "copy_id": "COPY-004",
-        "timestamp": (now - timedelta(seconds=30)).isoformat(),
+        "timestamp": (now - timedelta(seconds=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "VIEW_SUCCESS"
     },
     {
         "event_id": "EVT-003",
         "copy_id": "COPY-004",
-        "timestamp": (now - timedelta(seconds=10)).isoformat(),
+        "timestamp": (now - timedelta(seconds=10)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "VIEW_SUCCESS"
     },
     {
         "event_id": "EVT-004",
         "copy_id": "COPY-002",
-        "timestamp": (now - timedelta(seconds=8)).isoformat(),
+        "timestamp": (now - timedelta(seconds=8)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "ACCESS_EXPIRED"
     },
     {
         "event_id": "EVT-005",
         "copy_id": "COPY-003",
-        "timestamp": (now - timedelta(seconds=5)).isoformat(),
+        "timestamp": (now - timedelta(seconds=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "ACCESS_REVOKED"
     },
     {
         "event_id": "EVT-006",
         "copy_id": "COPY-004",
-        "timestamp": (now - timedelta(seconds=2)).isoformat(),
+        "timestamp": (now - timedelta(seconds=2)).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "event_type": "LIMIT_REACHED"
     }
 ]
