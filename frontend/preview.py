@@ -23,7 +23,7 @@ def show_exposure(stats):
  import streamlit as st
  keys=("masked_fields","visible_fields","partial_fields","unreviewed_fields")
  if not isinstance(stats,dict) or not any(k in stats for k in keys):
-  st.info("M2 privacy statistics unavailable; no exposure counts can be confirmed.")
+  st.info("Privacy statistics are currently unavailable. Please review the protected copy carefully.")
   return
  c=st.columns(4)
  for col,label,key in zip(c,["Fully masked","Visible","Partially visible","Unreviewed"],keys):
