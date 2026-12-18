@@ -28,7 +28,7 @@ def test_share_payload_exact_keys_and_validation():
 def test_share_cleanup_only_if_absence_confirmed(monkeypatch):
  import integrations as i
  deleted=[]; data={"copy_id":"C","s3_key":"k"}
- monkeypatch.setattr(i,"create_share",lambda *_: (_ for _ in ()).throw(RuntimeError("failed")))
+ monkeypatch.setattr(i,"create_share",lambda data: (_ for _ in ()).throw(RuntimeError("failed")))
  monkeypatch.setattr(i,"confirm_uncommitted",lambda _:True)
  try:i.share_with_cleanup(object(),data,deleted.append)
  except RuntimeError:pass

@@ -255,7 +255,7 @@ def share_with_cleanup(adapter, share_data, delete_object):
 
     try:
 
-        return create_share(adapter, share_data)
+        return create_share( share_data)
 
     except Exception:
 
