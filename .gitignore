@@ -32,3 +32,5 @@ temp/
 .vscode/
 .idea/
 processing_pipeline_preview.png
+
+.streamlit/secrets.toml
