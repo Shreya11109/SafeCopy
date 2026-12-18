@@ -32,7 +32,9 @@ from common.constants import ALLOWED_PURPOSES
 from backend.cognito_auth import logout as logout_owner
 from frontend.theme import apply_theme, brand_sidebar, page_heading
 
+from run_safecopy import install_cognito_logout
 
+install_cognito_logout()
 st.set_page_config(
     page_title="SafeCopy | Private document workspace",
     page_icon="🔒",
