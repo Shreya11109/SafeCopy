@@ -8,8 +8,7 @@ from functools import lru_cache
 import boto3
 from boto3.dynamodb.conditions import Key
 from botocore.exceptions import ClientError
-
-from backend.auth import verify_owner
+from backend.cognito_auth import verify_owner
 from config import settings
 
 OWNER_INDEX = "owner_id-created_at-index"

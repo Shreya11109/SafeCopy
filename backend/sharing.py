@@ -7,7 +7,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from backend import database
 from backend.access_control import get_share_status, hash_token, parse_utc, to_utc_string, utc_now
-from backend.auth import require_owner, verify_owner
+from backend.cognito_auth import require_owner, verify_owner
 from config import settings
 
 ALLOWED_FIELDS = {"aadhaar", "pan", "phone", "dob", "email", "address", "manual"}

@@ -33,6 +33,7 @@ def cognito_logout_url(
             "client_id": client_id,
             "logout_uri": LOGOUT_URL,
         }
+        print("SafeCopy Cognito logout triggered", flush=True)
 
         return (
             f"https://{COGNITO_DOMAIN}/logout?"

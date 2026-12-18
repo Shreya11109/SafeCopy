@@ -9,8 +9,8 @@ from frontend.preview import review_fields, map_preview_rect
 from frontend.s3_storage import upload_to_s3, delete_from_s3
 from frontend.preview import approve_draft, reject_draft, is_approved, show_exposure, draft_fingerprint
 from common.constants import ALLOWED_PURPOSES
-from config.settings import OWNER_USERNAME
-from backend.auth import logout as logout_owner
+
+from backend.cognito_auth import logout as logout_owner
 from frontend.theme import apply_theme, brand_sidebar, page_heading
 
 st.set_page_config(page_title="SafeCopy | Private document workspace",page_icon="🔒",layout="wide")
@@ -59,10 +59,14 @@ st.sidebar.markdown("<div class='sc-nav-group-label'>WORKSPACE</div>",unsafe_all
 st.sidebar.radio("Navigation",pages,format_func=lambda item:f"{icons[item]}  {item}",label_visibility="collapsed",key="navigation")
 page=state["navigation"]
 st.sidebar.markdown("<div class='sc-account-label'>ACCOUNT</div><div class='sc-account-state'><span>●</span> Owner session active</div>",unsafe_allow_html=True)
-st.sidebar.markdown(f"**{OWNER_USERNAME or 'Owner'}**")
-if st.sidebar.button("Log out",key="logout_owner",use_container_width=True):
- logout_owner()
- st.rerun()
+st.sidebar.write(st.user.email)
+if st.sidebar.button(
+    "Log out",
+    key="logout_owner",
+    use_container_width=True
+):
+    logout_owner()
+    st.stop()
 if state.get("upload_feedback") and page!="Upload Document":
  feedback_type,message=state.pop("upload_feedback")
  if feedback_type=="success": st.toast(message,icon="✅")

@@ -2,7 +2,7 @@
 from importlib import import_module
 class IntegrationUnavailable(RuntimeError): pass
 def require_owner():
- try: auth=import_module("backend.auth")
+ try: auth=import_module("backend.cognito_auth")
  except ImportError as e: raise IntegrationUnavailable("M3 owner authentication is not connected") from e
  login=getattr(auth,"show_login_page",None)
  check=getattr(auth,"require_owner",None)
